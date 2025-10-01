@@ -1,0 +1,60 @@
+﻿@*
+    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
+*@
+@{
+}
+@model AIEmergencyNavigation.ViewModels.AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard Summary";
+}
+
+<div class="container mt-5">
+    <h2 class="text-center mb-4 text-primary fw-bold">📊 Emergency Reports Dashboard Summary</h2>
+
+    <div class="row g-4 justify-content-center">
+        <div class="col-md-4">
+            <div class="card border-0 shadow text-white bg-primary h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title">Total Reports</h5>
+                    <h1>@Model.TotalReports</h1>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow text-white bg-danger h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title">🚓 Police Cases</h5>
+                    <h1>@Model.PoliceCount</h1>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow text-white bg-success h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title">🚑 Ambulance Cases</h5>
+                    <h1>@Model.AmbulanceCount</h1>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow text-white bg-warning h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title">🔥 Fire Brigade Cases</h5>
+                    <h1>@Model.FireBrigadeCount</h1>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow text-white bg-secondary h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title">✅ Resolved Reports</h5>
+                    <h1>@Model.ResolvedCount</h1>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,99 @@
+﻿@model AIEmergencyNavigation.Areas.Identity.Data.AIEmergencyNavigationUser
+
+@{
+    ViewData["Title"] = "Edit Profile";
+}
+
+@section Styles {
+    <style>
+        body {
+            background: url('/images/ui/profile-bg.jpg') no-repeat center center fixed;
+            background-size: cover;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        .edit-profile-container {
+            max-width: 650px;
+            margin: 80px auto;
+            background-color: rgba(255, 255, 255, 0.96);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+            animation: fadeInUp 0.9s ease;
+        }
+
+        h2 {
+            text-align: center;
+            color: #007bff;
+            margin-bottom: 30px;
+            font-weight: bold;
+        }
+
+        label i {
+            margin-right: 8px;
+            color: #007bff;
+        }
+
+        .form-control:focus {
+            box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+        }
+
+        .btn-success {
+            font-weight: bold;
+        }
+
+        keyframes fadeInUp {
+            0%
+
+        {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        100% {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        }
+    </style>
+}
+
+<div class="edit-profile-container">
+    <h2><i class="fas fa-user-edit"></i> @ViewData["Title"]</h2>
+
+    <form method="post" enctype="multipart/form-data">
+        <div class="form-group mb-3">
+            <label><i class="fas fa-user"></i> Full Name</label>
+            <input type="text" name="FullName" class="form-control" value="@Model.FullName" required />
+        </div>
+
+        <div class="form-group mb-3">
+            <label><i class="fas fa-envelope"></i> Email Address</label>
+            <input type="email" name="Email" class="form-control" value="@Model.Email" readonly />
+        </div>
+
+        <div class="form-group mb-3">
+            <label><i class="fas fa-phone"></i> Contact</label>
+            <input type="text" name="Phone" class="form-control" value="@Model.Phone" />
+        </div>
+
+        <div class="form-group mb-3">
+            <label><i class="fas fa-map-marker-alt"></i> Address</label>
+            <input type="text" name="Address" class="form-control" value="@Model.Address" />
+        </div>
+
+        <div class="form-group mb-3">
+            <label><i class="fas fa-image"></i> Profile Image</label>
+            <input type="file" name="ProfileImage" class="form-control" />
+            @if (!string.IsNullOrEmpty(Model.ProfileImagePath))
+            {
+                <img src="@Model.ProfileImagePath" class="img-thumbnail mt-2" width="150" />
+            }
+        </div>
+
+        <button type="submit" class="btn btn-success w-100">
+            <i class="fas fa-save"></i> Save Changes
+        </button>
+    </form>
+</div>

@@ -1,0 +1,575 @@
+﻿@model AIEmergencyNavigation.Models.RouteSuggestion
+@{
+    ViewData["Title"] = "Suggest Route";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+
+<style>
+    /* (your CSS — unchanged) */
+    body {
+        background: url('/images/ui/suggest-route.jpg') no-repeat center center fixed;
+        background-size: cover;
+        font-family: 'Segoe UI', sans-serif;
+    }
+
+    .form-wrapper {
+        max-width: 980px;
+        margin: 24px auto;
+        background-color: rgba(255,255,255,0.97);
+        padding: 18px;
+        border-radius: 10px;
+        box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+    }
+
+    #map {
+        height: 520px;
+        width: 100%;
+        border-radius: 8px;
+        margin-top: 12px;
+    }
+
+    #routeInfo {
+        margin-top: 10px;
+        white-space: pre-wrap;
+        background: #f6f9ff;
+        padding: 12px;
+        border-radius: 6px;
+    }
+
+    .controls {
+        margin-top: 12px;
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+
+    .btn {
+        padding: 8px 12px;
+        border-radius: 6px;
+        border: none;
+        cursor: pointer;
+    }
+
+    .btn-primary {
+        background: #0d6efd;
+        color: white;
+    }
+
+    .btn-secondary {
+        background: #6c757d;
+        color: white;
+    }
+
+    .btn-success {
+        background: #198754;
+        color: white;
+    }
+
+    .nearby-list {
+        margin-top: 10px;
+        font-size: 0.95rem;
+        max-height: 220px;
+        overflow: auto;
+    }
+
+    .nearby-item {
+        padding: 6px 8px;
+        border-bottom: 1px dashed #e1e7ff;
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .badge {
+        background: #eee;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 0.85rem;
+    }
+</style>
+
+<div class="form-wrapper">
+    <h3>🧭 Auto Emergency Dispatch — Free OSM Stack (demo)</h3>
+
+    <form id="routeForm" onsubmit="return onSubmitForm(event);">
+        @Html.AntiForgeryToken()
+        <div style="margin-top:8px">
+            <label>📍 Current Location</label>
+            <div style="display:flex; gap:8px;">
+                <input asp-for="CurrentLocation" id="currentLocationInput" class="form-control" style="flex:1;" />
+                <button type="button" class="btn btn-secondary" onclick="getLocation()">📡 Detect</button>
+            </div>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:8px;">
+            <div style="flex:1">
+                <label>🌐 Latitude</label>
+                <input asp-for="CurrentLat" id="currentLatInput" class="form-control" />
+            </div>
+            <div style="flex:1">
+                <label>🌐 Longitude</label>
+                <input asp-for="CurrentLng" id="currentLngInput" class="form-control" />
+            </div>
+        </div>
+
+        <div style="margin-top:8px;">
+            <label>🏁 To Location (auto)</label>
+            <input asp-for="ToLocation" id="toLocationInput" class="form-control" placeholder="(auto-filled to nearest center)" />
+        </div>
+
+        <div style="margin-top:8px;">
+            <label>🚨 Emergency Type</label>
+            <select asp-for="EmergencyType" id="emergencyTypeSelect" class="form-control">
+                <option>Ambulance</option>
+                <option>Fire</option>
+                <option>Police</option>
+            </select>
+        </div>
+
+        <div class="controls">
+            <button type="button" class="btn btn-primary" onclick="autoDetectAndDispatch()">🚑 Auto Detect & Dispatch</button>
+            <button type="button" class="btn btn-secondary" onclick="calculateAndDisplayRoute()">🗺️ Show Route</button>
+            <button type="button" class="btn btn-success" id="startLiveBtn" onclick="startLiveNavigation()">▶ Start Live Nav</button>
+            <button type="button" class="btn btn-secondary" onclick="stopLiveNavigation()">■ Stop Live Nav</button>
+            <div style="margin-left:auto; color:#555;">Uses OSM / Overpass / Nominatim / OSRM (free)</div>
+        </div>
+    </form>
+
+    <div id="map"></div>
+
+    <div id="routeInfo">
+        <div id="summary"></div>
+        <div id="instructions" style="margin-top:8px; white-space:pre-wrap;"></div>
+        <div class="nearby-list" id="nearbyList"></div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+
+    <script>
+                // Globals
+                let map, userMarker, destMarker, routeLayer, routingControl;
+                let currentPos = null;
+                let lastDestinationCoords = null;
+                let centerMarkers = [];
+                let windowLatestRoute = { coords: [], steps: [] };
+
+                function speakText(text) {
+                    if (!('speechSynthesis' in window)) return;
+                    const u = new SpeechSynthesisUtterance(text);
+                    u.lang = 'en-US';
+                    window.speechSynthesis.cancel();
+                    window.speechSynthesis.speak(u);
+                }
+
+                function initMap() {
+                    map = L.map('map').setView([30.6711, 73.1110], 13);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'&copy; OpenStreetMap contributors' }).addTo(map);
+                }
+
+                // Geolocation + reverse geocode
+                function getLocation() {
+                    if (!navigator.geolocation) { alert('Geolocation not supported'); return; }
+                    navigator.geolocation.getCurrentPosition(async pos => {
+                        currentPos = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+                        document.getElementById('currentLatInput').value = currentPos.lat.toFixed(6);
+                        document.getElementById('currentLngInput').value = currentPos.lon.toFixed(6);
+
+                        try {
+                            const resp = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${currentPos.lat}&lon=${currentPos.lon}`);
+                            const data = await resp.json();
+                            if (data && data.display_name) document.getElementById('currentLocationInput').value = data.display_name;
+                        } catch (ex) { /* ignore */ }
+
+                        if (!userMarker) {
+                            userMarker = L.marker([currentPos.lat, currentPos.lon], { icon: L.icon({ iconUrl:'https://maps.google.com/mapfiles/ms/icons/blue-dot.png', iconSize:[24,24] }) }).addTo(map).bindPopup('You').openPopup();
+                        } else userMarker.setLatLng([currentPos.lat, currentPos.lon]);
+                        map.setView([currentPos.lat, currentPos.lon], 14);
+
+                        await fetchNearestCentersAndShow(currentPos.lat, currentPos.lon);
+                    }, err => alert('Location error: ' + err.message), { enableHighAccuracy:true });
+                }
+
+                async function fetchOverpass(lat, lon, radius = 3000) {
+                    const query = `[out:json][timeout:25];
+        (
+          node["amenity"="hospital"](around:${radius},${lat},${lon});
+          node["amenity"="police"](around:${radius},${lat},${lon});
+          node["amenity"="fire_station"](around:${radius},${lat},${lon});
+          way["amenity"="hospital"](around:${radius},${lat},${lon});
+          way["amenity"="police"](around:${radius},${lat},${lon});
+          way["amenity"="fire_station"](around:${radius},${lat},${lon});
+          relation["amenity"="hospital"](around:${radius},${lat},${lon});
+          relation["amenity"="police"](around:${radius},${lat},${lon});
+          relation["amenity"="fire_station"](around:${radius},${lat},${lon});
+        );
+        out center 30;`;
+                    const resp = await fetch('https://overpass-api.de/api/interpreter', { method:'POST', body:query });
+                    const txt = await resp.text();
+                    try { return JSON.parse(txt); }
+                    catch (ex) { throw new Error('Overpass returned non-JSON'); }
+                }
+
+                function clearCenterMarkers(){ centerMarkers.forEach(m => map.removeLayer(m)); centerMarkers = []; }
+
+                function toRad(v){ return v * Math.PI / 180; }
+                function haversineDistance(lat1, lon1, lat2, lon2){
+                    const R = 6371;
+                    const dLat = toRad(lat2-lat1);
+                    const dLon = toRad(lon2-lon1);
+                    const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+                    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+                    return R * c;
+                }
+
+                async function fetchNearestCentersAndShow(lat, lon){
+                    const radii = [2000, 4000, 8000];
+                    let data = null;
+                    for (let r of radii){
+                        try { data = await fetchOverpass(lat, lon, r); if (data && data.elements && data.elements.length>0) break; }
+                        catch(e){ await new Promise(res => setTimeout(res, 400)); continue; }
+                    }
+                    if (!data || !data.elements || data.elements.length===0) {
+                        clearCenterMarkers();
+                        document.getElementById('nearbyList').innerHTML = `<div class="nearby-item">No centers found within ${radii[radii.length-1]} m.</div>`;
+                        return [];
+                    }
+
+                    const centers = data.elements.map(el => {
+                        let latc = el.lat, lonc = el.lon;
+                        if ((!latc || !lonc) && el.center) { latc = el.center.lat; lonc = el.center.lon; }
+                        const tags = el.tags || {};
+                        let type = 'Unknown';
+                        if (tags.amenity === 'hospital') type = 'Hospital';
+                        if (tags.amenity === 'police') type = 'Police Station';
+                        if (tags.amenity === 'fire_station') type = 'Fire Station';
+                        return { id: el.id, name: tags.name || `${type} (unnamed)`, lat: parseFloat(latc), lon: parseFloat(lonc), type, rawTags: tags };
+                    }).filter(c => !isNaN(c.lat) && !isNaN(c.lon));
+
+                    centers.forEach(c => c.distance = haversineDistance(lat, lon, c.lat, c.lon));
+
+                    clearCenterMarkers();
+                    const byType = { 'Hospital': [], 'Police Station': [], 'Fire Station': [] };
+                    centers.forEach(c => { if (byType[c.type]) byType[c.type].push(c); });
+                    Object.keys(byType).forEach(k => byType[k].sort((a,b)=>a.distance-b.distance));
+
+                    const listEl = document.getElementById('nearbyList');
+                    listEl.innerHTML = `<strong>Suggested Centers (nearest)</strong>`;
+                    ['Hospital','Police Station','Fire Station'].forEach(type => {
+                        const arr = byType[type];
+                        listEl.innerHTML += `<div style="margin-top:8px"><em>${type}</em></div>`;
+                        if (!arr || arr.length===0) listEl.innerHTML += `<div class="nearby-item">No ${type} found nearby.</div>`;
+                        else {
+                            arr.slice(0,6).forEach(c => {
+                                const distText = (c.distance).toFixed(2) + ' km';
+                                listEl.innerHTML += `<div class="nearby-item"><div><strong>${c.name}</strong><div style="font-size:0.85rem;color:#555">${type}</div></div><div class="badge">${distText}</div></div>`;
+                                const iconUrl = type==='Hospital' ? 'https://maps.google.com/mapfiles/ms/icons/hospitals.png' : type==='Police Station' ? 'https://maps.google.com/mapfiles/ms/icons/police.png' : 'https://maps.google.com/mapfiles/ms/icons/firedept.png';
+                                try {
+                                    const m = L.marker([c.lat, c.lon], { icon: L.icon({ iconUrl, iconSize:[28,28] }) }).addTo(map).bindPopup(`<strong>${c.name}</strong><br/><small>${type} — ${c.distance.toFixed(2)} km</small>`);
+                                    centerMarkers.push(m);
+                                } catch (ex){}
+                            });
+                        }
+                    });
+
+                    return centers;
+                }
+
+                async function geocode(address){
+                    const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}&limit=1`;
+                    const resp = await fetch(url, { headers:{ Accept:'application/json' } });
+                    const json = await resp.json();
+                    if (json && json.length>0) return { lat: parseFloat(json[0].lat), lon: parseFloat(json[0].lon), display_name: json[0].display_name };
+                    throw 'NOT_FOUND';
+                }
+
+                function osrmRoute(from, to) {
+                    const url = `https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=full&steps=true&geometries=geojson&annotations=duration,distance`;
+                    return fetch(url).then(r => r.json());
+                }
+
+                // MAIN: calculate and display route
+                async function calculateAndDisplayRoute(speakFull = true){
+                    let destText = document.getElementById('toLocationInput').value;
+                    let curLat = parseFloat(document.getElementById('currentLatInput').value) || (currentPos && currentPos.lat);
+                    let curLon = parseFloat(document.getElementById('currentLngInput').value) || (currentPos && currentPos.lon);
+                    if (!curLat || !curLon){ alert('Current location unknown. Click Detect.'); return; }
+
+                    const centers = await fetchNearestCentersAndShow(curLat, curLon);
+                    const type = document.getElementById('emergencyTypeSelect').value || 'Ambulance';
+                    const mapType = (type.toLowerCase().includes('ambulance') ? 'Hospital' : type.toLowerCase().includes('police') ? 'Police Station' : 'Fire Station');
+                    const relevant = centers.filter(c => c.type === mapType).sort((a,b)=>a.distance-b.distance);
+                    let suggestedCenter = relevant.length>0 ? relevant[0] : (centers.length>0 ? centers.sort((a,b)=>a.distance-b.distance)[0] : null);
+
+                    // If we have a suggested center and the user didn't type custom dest, use its coords directly.
+                    let dest = null;
+                    if (!destText && suggestedCenter) {
+                        destText = suggestedCenter.name;
+                        document.getElementById('toLocationInput').value = suggestedCenter.name;
+                    }
+
+                    if (suggestedCenter && destText && destText.trim() === suggestedCenter.name.trim()) {
+                        // Use Overpass-provided coords — avoid Nominatim NOT_FOUND
+                        dest = { lat: suggestedCenter.lat, lon: suggestedCenter.lon, display_name: suggestedCenter.name };
+                    } else {
+                        // user typed a custom destination; geocode it
+                        try { dest = await geocode(destText); }
+                        catch (err) { alert('Destination geocode failed: ' + err); return; }
+                    }
+
+                    lastDestinationCoords = { lat: dest.lat, lon: dest.lon };
+
+                    // cleanup previous
+                    if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
+                    if (destMarker) { map.removeLayer(destMarker); destMarker = null; }
+                    if (routingControl) { map.removeControl(routingControl); routingControl = null; }
+
+                    // request route
+                    try {
+                        const resp = await osrmRoute({lat:curLat,lon:curLon}, {lat:dest.lat,lon:dest.lon});
+                        if (!resp || resp.code !== 'Ok' || !resp.routes || resp.routes.length===0) { alert('Routing failed'); return; }
+                        const route = resp.routes[0];
+
+                        routeLayer = L.geoJSON(route.geometry, { style:{ color:'#007bff', weight:6, opacity:0.9 } }).addTo(map);
+                        const coords = route.geometry.coordinates.map(c=>[c[1], c[0]]);
+                        map.fitBounds(coords, { padding:[50,50] });
+
+                        destMarker = L.marker([dest.lat, dest.lon], { icon: L.icon({ iconUrl:'https://maps.google.com/mapfiles/ms/icons/red-dot.png', iconSize:[24,24] }) }).addTo(map).bindPopup(`<strong>${dest.display_name}</strong>`).openPopup();
+
+                        // summary
+                        const distM = route.distance;
+                        const durS = route.duration;
+                        const distText = (distM/1000).toFixed(2) + " km";
+                        const durText = secsToTime(durS);
+                        document.getElementById('summary').innerHTML = `📍 Destination: <strong>${dest.display_name}</strong><br/>📏 Distance: <strong>${distText}</strong> — ⏱ ETA: <strong>${durText}</strong>`;
+
+                        // steps
+                        const steps = [];
+                        if (route.legs && route.legs.length>0) {
+                            route.legs[0].steps.forEach((s,i) => {
+                                const instr = (s.maneuver && s.maneuver.instruction) ? s.maneuver.instruction : (s.name || 'Proceed');
+                                let lat = null, lon = null;
+                                if (s.maneuver && s.maneuver.location && s.maneuver.location.length>=2) { lon = s.maneuver.location[0]; lat = s.maneuver.location[1]; }
+                                steps.push({ instruction: instr, distance: s.distance, duration: s.duration, lat, lon });
+                            });
+                        }
+                        document.getElementById('instructions').innerText = steps.map((s,i)=>`${i+1}. ${s.instruction} — ${Math.round(s.distance)} m`).join("\n");
+
+                        updateRouteFromOSRM(route);
+
+                        // AI text for admin
+                        let aiText = '';
+                        if (suggestedCenter) {
+                            aiText = `🚨 For ${type}: Nearest ${suggestedCenter.type}: ${suggestedCenter.name} — ${suggestedCenter.distance.toFixed(2)} km away.`;
+                        } else {
+                            aiText = `🚫 No suitable ${type} found within search radius.`;
+                        }
+                        document.getElementById('summary').innerHTML += `<br/><strong>AI:</strong> ${aiText}`;
+                        if (speakFull) speakText(aiText);
+
+                        // routing machine (for follow)
+                        if (routingControl) { map.removeControl(routingControl); routingControl=null; }
+                        routingControl = L.Routing.control({
+                            waypoints: [ L.latLng(curLat,curLon), L.latLng(dest.lat, dest.lon) ],
+                            showAlternatives:false, addWaypoints:false, createMarker: idx => null
+                        }).addTo(map);
+
+                    } catch (err) {
+                        console.error(err);
+                        alert('Routing request failed: ' + err);
+                    }
+                }
+
+                function updateRouteFromOSRM(osrmRoute) {
+                    const coords = osrmRoute.geometry.coordinates.map(c => ({ lat: c[1], lon: c[0] }));
+                    windowLatestRoute.coords = coords;
+                    const steps = [];
+                    if (osrmRoute.legs && osrmRoute.legs.length>0){
+                        osrmRoute.legs[0].steps.forEach(s => {
+                            let lat=null, lon=null;
+                            if (s.maneuver && s.maneuver.location && s.maneuver.location.length>=2) { lon=s.maneuver.location[0]; lat=s.maneuver.location[1]; }
+                            steps.push({ instruction: (s.maneuver && s.maneuver.instruction) ? s.maneuver.instruction : (s.name||'Proceed'), distance: s.distance, duration: s.duration, lat, lon });
+                        });
+                    }
+                    windowLatestRoute.steps = steps;
+                    LIVE_NAV.spokenForStep = {};
+                }
+
+                function secsToTime(s) { s = Math.round(s); const h = Math.floor(s/3600); s%=3600; const m = Math.floor(s/60); const sec = s%60; if (h>0) return `${h}h ${m}m`; if (m>0) return `${m} min`; return `${sec} sec`; }
+
+                // Auto-detect & dispatch button
+                async function autoDetectAndDispatch() {
+                    if (!currentPos) await new Promise(res => { getLocation(); setTimeout(res, 1200); });
+                    let curLat = parseFloat(document.getElementById('currentLatInput').value) || (currentPos && currentPos.lat);
+                    let curLon = parseFloat(document.getElementById('currentLngInput').value) || (currentPos && currentPos.lon);
+                    if (!curLat || !curLon) { alert('Please allow location detect'); return; }
+                    const centers = await fetchNearestCentersAndShow(curLat, curLon);
+                    const type = document.getElementById('emergencyTypeSelect').value || 'Ambulance';
+                    const mapType = (type.toLowerCase().includes('ambulance') ? 'Hospital' : type.toLowerCase().includes('police') ? 'Police Station' : 'Fire Station');
+                    const relevant = centers.filter(c => c.type === mapType).sort((a,b)=>a.distance-b.distance);
+                    let suggestedCenter = relevant.length>0 ? relevant[0] : (centers.length>0 ? centers.sort((a,b)=>a.distance-b.distance)[0] : null);
+                    if (suggestedCenter) {
+                        document.getElementById('toLocationInput').value = suggestedCenter.name;
+                        await calculateAndDisplayRoute(true);
+                    } else {
+                        alert('No nearby center found for selected emergency type.');
+                    }
+                }
+
+                // LIVE NAV
+                const LIVE_NAV = { watchId:null, routeSteps:[], routeCoords:[], nextStepIndex:0, offRouteThresholdM:40, speakDistanceWarnings:[1000,300,120,50], spokenForStep:{} };
+
+                function startLiveNavigation() {
+                    if (!windowLatestRoute.steps || windowLatestRoute.steps.length===0) { alert('Compute route first (Show Route)'); return; }
+                    LIVE_NAV.routeSteps = windowLatestRoute.steps;
+                    LIVE_NAV.routeCoords = windowLatestRoute.coords;
+                    LIVE_NAV.nextStepIndex = findClosestStepIndexToPosition(currentPos || {lat: parseFloat(document.getElementById('currentLatInput').value), lon: parseFloat(document.getElementById('currentLngInput').value)});
+                    LIVE_NAV.spokenForStep = {};
+                    if (!navigator.geolocation) { alert('Geolocation not supported'); return; }
+                    if (LIVE_NAV.watchId) return;
+                    LIVE_NAV.watchId = navigator.geolocation.watchPosition(onLivePosition, err => console.warn('watch err', err), { enableHighAccuracy:true, maximumAge:1000, timeout:8000 });
+                    speakText('Live navigation started.');
+                    postResponderStatus('start');
+                }
+
+                function stopLiveNavigation() {
+                    if (LIVE_NAV.watchId) { navigator.geolocation.clearWatch(LIVE_NAV.watchId); LIVE_NAV.watchId = null; }
+                    LIVE_NAV.routeSteps = []; LIVE_NAV.routeCoords = []; LIVE_NAV.spokenForStep = {};
+                    speakText('Live navigation stopped.');
+                    postResponderStatus('stop');
+                }
+
+                async function onLivePosition(position) {
+                    const lat = position.coords.latitude;
+                    const lon = position.coords.longitude;
+                    currentPos = { lat, lon };
+                    document.getElementById('currentLatInput').value = lat.toFixed(6);
+                    document.getElementById('currentLngInput').value = lon.toFixed(6);
+                    if (!userMarker) userMarker = L.marker([lat, lon]).addTo(map).bindPopup('You');
+                    else userMarker.setLatLng([lat, lon]);
+
+                    postResponderPosition(lat, lon);
+
+                    if (!LIVE_NAV.routeCoords || LIVE_NAV.routeCoords.length===0) return;
+
+                    const nearest = findNearestPointOnRoute(lat, lon, LIVE_NAV.routeCoords);
+                    if (nearest.distanceM > LIVE_NAV.offRouteThresholdM) {
+                        await recalcRouteFromPosition(lat, lon);
+                        return;
+                    }
+
+                    LIVE_NAV.nextStepIndex = findNextStepIndex(lat, lon, LIVE_NAV.routeSteps);
+                    if (LIVE_NAV.nextStepIndex == null) return;
+                    const step = LIVE_NAV.routeSteps[LIVE_NAV.nextStepIndex];
+                    if (!step.lat || !step.lon) return;
+
+                    const dToStep = haversineDistance(lat, lon, step.lat, step.lon) * 1000;
+                    for (let thr of LIVE_NAV.speakDistanceWarnings){
+                        const key = `s${LIVE_NAV.nextStepIndex}_t${thr}`;
+                        if (!LIVE_NAV.spokenForStep[key] && dToStep <= thr) {
+                            speakText(`${Math.round(dToStep)} meters to: ${step.instruction}`);
+                            LIVE_NAV.spokenForStep[key] = true;
+                        }
+                    }
+
+                    if (dToStep <= 12) {
+                        speakText(step.instruction);
+                        LIVE_NAV.nextStepIndex = Math.min(LIVE_NAV.routeSteps.length-1, LIVE_NAV.nextStepIndex + 1);
+                    }
+                }
+
+                function findNearestPointOnRoute(lat, lon, polyCoords) {
+                    if (!polyCoords || polyCoords.length===0) return { distanceM: Infinity, indexClosestCoord: -1 };
+                    let best = { d: Infinity, idx: 0 };
+                    for (let i=0;i<polyCoords.length;i++){
+                        const p = polyCoords[i];
+                        const d = haversineDistance(lat, lon, p.lat, p.lon);
+                        if (d < best.d) { best.d = d; best.idx = i; }
+                    }
+                    return { distanceM: best.d*1000, indexClosestCoord: best.idx };
+                }
+                function findNextStepIndex(lat, lon, steps) {
+                    if (!steps || steps.length===0) return null;
+                    let bestIdx = null, bestDist = Infinity;
+                    for (let i=0;i<steps.length;i++){
+                        const s = steps[i];
+                        if (!s.lat || !s.lon) continue;
+                        const d = haversineDistance(lat, lon, s.lat, s.lon) * 1000;
+                        if (d < bestDist) { bestDist = d; bestIdx = i; }
+                    }
+                    return bestIdx;
+                }
+                function findClosestStepIndexToPosition(pos) {
+                    if (!pos || !windowLatestRoute.steps) return 0;
+                    return findNextStepIndex(pos.lat, pos.lon, windowLatestRoute.steps) || 0;
+                }
+
+                async function recalcRouteFromPosition(lat, lon) {
+                    if (!lastDestinationCoords) return;
+                    try {
+                        const resp = await osrmRoute({ lat, lon }, { lat: lastDestinationCoords.lat, lon: lastDestinationCoords.lon });
+                        if (!resp || resp.code !== 'Ok' || !resp.routes || resp.routes.length===0) return;
+                        const route = resp.routes[0];
+                        if (routeLayer) map.removeLayer(routeLayer);
+                        routeLayer = L.geoJSON(route.geometry, { style:{ color:'#007bff', weight:6, opacity:0.9 } }).addTo(map);
+                        map.fitBounds(routeLayer.getBounds(), { padding:[50,50] });
+                        updateRouteFromOSRM(route);
+                        speakText('Route recalculated. Follow new directions.');
+                    } catch (ex) { console.warn('recalc error', ex); }
+                }
+
+                async function postResponderPosition(lat, lon) {
+                    try {
+                        await fetch('/Route/UpdateResponderPosition', {
+                            method:'POST', headers:{ 'Content-Type':'application/json' },
+                            body: JSON.stringify({ Lat: lat, Lon: lon, Timestamp: new Date().toISOString() })
+                        });
+                    } catch (ex) { console.warn('post pos err', ex); }
+                }
+                async function postResponderStatus(status) {
+                    try {
+                        await fetch('/Route/ResponderStatus', {
+                            method:'POST', headers:{ 'Content-Type':'application/json' },
+                            body: JSON.stringify({ Status: status, Timestamp: new Date().toISOString() })
+                        });
+                    } catch (ex) { console.warn('post status err', ex); }
+                }
+
+                async function onSubmitForm(e) {
+                    e.preventDefault();
+                    await calculateAndDisplayRoute(true);
+
+                    const model = {
+                        EmergencyType: document.getElementById('emergencyTypeSelect').value,
+                        CurrentLocation: document.getElementById('currentLocationInput').value,
+                        ToLocation: document.getElementById('toLocationInput').value,
+                        CurrentLat: parseFloat(document.getElementById('currentLatInput').value) || (currentPos && currentPos.lat),
+                        CurrentLng: parseFloat(document.getElementById('currentLngInput').value) || (currentPos && currentPos.lon)
+                    };
+
+                    try {
+                        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+                        const resp = await fetch('/Route/SuggestRouteAjax', {
+                            method:'POST', headers: { 'Content-Type':'application/json', 'RequestVerificationToken': token || '' },
+                            body: JSON.stringify(model)
+                        });
+                        const json = await resp.json();
+                        if (json?.suggestedRoute) { document.getElementById('summary').innerHTML += `<br/><strong>Saved AI:</strong> ${json.suggestedRoute}`; speakText(json.suggestedRoute); }
+                    } catch (err) { console.warn('Save error', err); }
+
+                    return false;
+                }
+
+                window.addEventListener('DOMContentLoaded', () => {
+                    initMap();
+                });
+
+                window.updateRouteFromOSRM = updateRouteFromOSRM;
+    </script>
+}

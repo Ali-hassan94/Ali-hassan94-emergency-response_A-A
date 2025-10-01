@@ -1,0 +1,135 @@
+﻿@model AIEmergencyNavigation.Models.ViewModels.UserDashboardViewModel
+
+@{
+    ViewData["Title"] = "User Dashboard";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+@section Styles {
+    <style>
+        body {
+            background: url('https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=1400&q=80 ') no-repeat center center fixed; background-size: cover;
+        }
+
+        .dashboard-card {
+            animation: fadeInUp 0.8s ease-in-out both;
+            transition: transform 0.3s ease-in-out;
+        }
+
+            .dashboard-card:hover {
+                transform: translateY(-5px);
+                box-shadow: 0 0 15px rgba(0, 0, 0, 0.2);
+            }
+
+        .rounded-circle {
+            border: 3px solid #0d6efd;
+        }
+
+        .card {
+            backdrop-filter: blur(7px);
+            background-color: rgba(255, 255, 255, 0.9) !important;
+            border: none;
+        }
+
+        .list-group-item-action {
+            transition: background-color 0.3s ease-in-out, transform 0.2s ease;
+        }
+
+            .list-group-item-action:hover {
+                background-color: #f0f0f0;
+                transform: translateX(5px);
+            }
+
+        keyframes fadeInUp {
+            0%
+
+        {
+            opacity: 0;
+            transform: translateY(40px);
+        }
+
+        100% {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        }
+
+        .metric-box {
+            background-color: #f8f9fa;
+            border-left: 5px solid #0d6efd;
+        }
+    </style>
+}
+
+<div class="container mt-5">
+    <div class="row">
+        <!-- Sidebar -->
+        <div class="col-md-3 dashboard-card">
+            <div class="card shadow-sm rounded text-center p-3">
+                @if (Model != null && !string.IsNullOrEmpty(Model.ProfileImagePath))
+                {
+                    <img src="@Model.ProfileImagePath" class="rounded-circle mb-2 shadow-sm" width="80" height="80" />
+                }
+                else
+                {
+
+                    @* <img src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" class="rounded-circle mb-2 shadow-sm" width="70" height="70" alt="Default User" /> *@
+                    <i class="bi bi-person-circle text-primary mb-2" style="font-size: 80px;"></i>
+                }
+
+                <h5 class="card-title mt-2">Welcome, @Model?.FullName!</h5>
+                <p class="text-muted">(@Model?.Email)</p>
+                <p class="card-text">You are logged in as <strong>User</strong>.</p>
+            </div>
+
+            <div class="list-group mt-4 shadow-sm">
+                <a class="list-group-item list-group-item-action active" href="#">
+                    <i class="bi bi-house-door-fill"></i> Dashboard
+                </a>
+                <a asp-controller="Profile" asp-action="Edit" class="list-group-item list-group-item-action">
+                    <i class="bi bi-person-lines-fill"></i> Profile
+                </a>
+                <a href="/Tasks" class="list-group-item list-group-item-action">
+                    <i class="bi bi-card-checklist"></i> Your Tasks
+                </a>
+                <a href="/Account/Logout" class="list-group-item list-group-item-action text-danger">
+                    <i class="bi bi-box-arrow-right"></i> Logout
+                </a>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="col-md-9 dashboard-card">
+            <div class="card shadow-sm rounded">
+                <div class="card-body">
+                    <h4 class="text-primary"><i class="bi bi-speedometer2"></i> User Panel</h4>
+                    <hr />
+                    <p>This is your dashboard. You can manage your profile, view tasks, and see your stats.</p>
+
+                    <div class="row text-center mt-4">
+                        <div class="col-md-4">
+                            <div class="p-3 rounded shadow-sm metric-box">
+                                <h6>Total Tasks</h6>
+                                <h3>@Model?.TotalTasks</h3>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="p-3 rounded shadow-sm metric-box">
+                                <h6>Completed</h6>
+                                <h3 class="text-success">@Model?.CompletedTasks</h3>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="p-3 rounded shadow-sm metric-box">
+                                <h6>Pending</h6>
+                                <h3 class="text-danger">@Model?.PendingTasks</h3>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

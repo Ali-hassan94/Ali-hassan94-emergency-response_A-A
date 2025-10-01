@@ -1,0 +1,88 @@
+﻿@model List<AIEmergencyNavigation.Models.EmergencyReports>
+
+@{
+    ViewData["Title"] = "All Emergency Reports";
+}
+
+<h2 class="text-center text-primary mt-4">📋 All Emergency Reports</h2>
+
+@if (TempData["success"] != null)
+{
+    <div class="alert alert-success">@TempData["success"]</div>
+}
+
+<!-- ✅ PDF Export Button -->
+<a class="btn btn-sm btn-danger mb-3"
+   href="@Url.Action("ExportReportsToPdf", "EmergencyReport", new {
+        search = Context.Request.Query["search"],
+        statusFilter = Context.Request.Query["statusFilter"],
+        responderFilter = Context.Request.Query["responderFilter"] })"
+   target="_blank">
+    🖨️ Export Filtered to PDF
+</a>
+<a class="btn btn-success mb-3" asp-action="ExportToExcel">
+    📥 Export to Excel
+</a>
+
+<!-- ✅ Filter Form -->
+<form method="get" class="form-inline mb-3">
+    <input type="text" name="search" value="@Context.Request.Query["search"]" placeholder="Search location/title" class="form-control mr-2" />
+
+    <select name="statusFilter" class="form-control mr-2">
+        <option value="All">All Status</option>
+        <option value="Pending" selected="@(Context.Request.Query["statusFilter"] == "Pending")">Pending</option>
+        <option value="Resolved" selected="@(Context.Request.Query["statusFilter"] == "Resolved")">Resolved</option>
+    </select>
+
+    <select name="responderFilter" class="form-control mr-2">
+        <option value="All">All Responders</option>
+        <option value="Police" selected="@(Context.Request.Query["responderFilter"] == "Police")">Police</option>
+        <option value="Ambulance" selected="@(Context.Request.Query["responderFilter"] == "Ambulance")">Ambulance</option>
+        <option value="Fire Brigade" selected="@(Context.Request.Query["responderFilter"] == "Fire Brigade")">Fire Brigade</option>
+        <option value="Not Assigned" selected="@(Context.Request.Query["responderFilter"] == "Not Assigned")">Not Assigned</option>
+    </select>
+
+    <button type="submit" class="btn btn-primary">🔍 Filter</button>
+</form>
+
+<!-- ✅ Reports Table -->
+<table class="table table-hover shadow-sm mt-4">
+    <thead class="thead-dark bg-dark text-white">
+        <tr>
+            <th>#</th>
+            <th>User</th>
+            <th>Location</th>
+            <th>Type</th>
+            <th>Responder</th>
+            <th>Reported At</th>
+            <th>Status</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+    <tbody>
+        @for (int i = 0; i < Model.Count; i++)
+        {
+            <tr class="@(i % 2 == 0 ? "table-light" : "table-secondary")">
+                <td>@(i + 1)</td>
+                <td>@Model[i].UserId</td>
+                <td>@Model[i].Location</td>
+                <td><span class="badge badge-danger">@Model[i].EmergencyType</span></td>
+                <td>
+                    <span class="badge badge-@(Model[i].ResponderType == "Not Assigned" ? "secondary" : "info")">
+                        @Model[i].ResponderType
+                    </span>
+                </td>
+                <td>@Model[i].ReportedAt.ToString("dd MMM yyyy - hh:mm tt")</td>
+                <td>
+                    <span class="badge badge-@(Model[i].Status == "Resolved" ? "success" : "warning")">
+                        @Model[i].Status
+                    </span>
+                </td>
+                <td>
+                    <a asp-action="UpdateStatus" asp-route-id="@Model[i].Id" class="btn btn-sm btn-outline-primary">Update</a>
+                    <a asp-action="AssignResponder" asp-route-id="@Model[i].Id" class="btn btn-sm btn-outline-info mt-1">Assign</a>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>

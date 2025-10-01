@@ -1,0 +1,126 @@
+﻿@model AIEmergencyNavigation.Models.DashboardViewModel
+
+@{
+    ViewData["Title"] = "Fire Brigade Dashboard";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<h2 class="text-danger mb-4">🔥 Fire Brigade Dashboard</h2>
+
+<div class="row mb-4">
+    <div class="col-md-6 col-xl-4">
+        <div class="card shadow-lg border-0 rounded-4 bg-light text-center p-3">
+            <img src="~/img/fire-report.png" height="60" />
+            <h5 class="mt-2">Total Fire Reports</h5>
+            <h3 class="text-danger">@Model.TotalReports</h3>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-4">
+        <div class="card shadow-lg border-0 rounded-4 bg-light text-center p-3">
+            <img src="~/img/route-icon.png" height="60" />
+            <h5 class="mt-2">Routes Suggested</h5>
+            <h3 class="text-success">@Model.TotalRoutes</h3>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card shadow-sm border-0 rounded-4">
+            <div class="card-header bg-danger text-white rounded-top-4">
+                🔥 Latest Fire Reports
+            </div>
+            <div class="card-body">
+                <ul class="list-group list-group-flush">
+                    @foreach (var item in Model.LatestReports)
+                    {
+                        <li class="list-group-item">
+                            <strong>@item.Title</strong> - @item.Location <br />
+                            <small class="text-muted">@item.CreatedAt.ToString()</small>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card shadow-sm border-0 rounded-4">
+            <div class="card-header bg-dark text-white rounded-top-4">
+                🧭 Route Suggestions for Fire
+            </div>
+            <div class="card-body">
+                <ul class="list-group list-group-flush">
+                    @foreach (var item in Model.LatestRoutes)
+                    {
+                        <li class="list-group-item">
+                            <strong>@item.CurrentLocation</strong> ➜ @item.ToLocation <br />
+                            <small class="text-muted">Suggested at: @item.SuggestedAt.ToString("g")</small>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm mt-4 rounded-4">
+    <div class="card-header bg-info text-white">
+        📊 Fire Report Summary Chart
+    </div>
+    <div class="card-body">
+        <canvas id="fireChart" height="100"></canvas>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        const ctx = document.getElementById('fireChart').getContext('2d');
+        const chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Fire Reports', 'Routes'],
+                datasets: [{
+                    label: 'Fire Data',
+                    data: [@Model.TotalReports, @Model.TotalRoutes],
+                    backgroundColor: ['#dc3545', '#198754']
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: false },
+                    title: {
+                        display: true,
+                        text: 'Fire Brigade Emergency Data'
+                    }
+                }
+            }
+        });
+    </script>
+
+    <!-- ✅ Auto-play voice (English & Urdu) -->
+    <script>
+        window.onload = function () {
+            const messageEn = "Fire brigade dashboard loaded. Total fire reports are @Model.TotalReports. Routes suggested: @Model.TotalRoutes.";
+            const messageUr = "فائر بریگیڈ ڈیش بورڈ لوڈ ہو چکا ہے۔ کل رپورٹس: @Model.TotalReports۔ راستے تجویز کیے گئے: @Model.TotalRoutes۔";
+
+            // English voice
+            const utterEn = new SpeechSynthesisUtterance(messageEn);
+            utterEn.lang = 'en-US';
+
+            // Urdu voice
+            const utterUr = new SpeechSynthesisUtterance(messageUr);
+            utterUr.lang = 'ur-PK';
+
+            // Play English then Urdu
+            utterEn.onend = function () {
+                window.speechSynthesis.speak(utterUr);
+            };
+
+            // Play both
+            window.speechSynthesis.speak(utterEn);
+        }
+    </script>
+}

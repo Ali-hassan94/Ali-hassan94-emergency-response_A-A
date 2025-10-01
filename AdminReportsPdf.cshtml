@@ -1,0 +1,68 @@
+﻿@*
+    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
+*@
+@{
+}
+@model List<AIEmergencyNavigation.Models.EmergencyReports>
+
+@{
+    Layout = null; // No layout for PDF
+}
+
+<style>
+    body {
+        font-family: Arial;
+        margin: 20px;
+    }
+
+    h2 {
+        color: #004085;
+        text-align: center;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 20px;
+        font-size: 12px;
+    }
+
+    th, td {
+        border: 1px solid #999;
+        padding: 8px;
+        text-align: left;
+    }
+
+    th {
+        background-color: #004085;
+        color: white;
+    }
+</style>
+
+<h2>📄 Emergency Reports Summary</h2>
+
+<table>
+    <thead>
+        <tr>
+            <th>#</th>
+            <th>Title</th>
+            <th>Location</th>
+            <th>Status</th>
+            <th>Responder</th>
+            <th>Reported At</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var r in Model)
+        {
+            <tr>
+                <td>@r.Id</td>
+                <td>@r.Title</td>
+                <td>@r.Location</td>
+                <td>@r.Status</td>
+                <td>@r.ResponderType</td>
+                <td>@r.ReportedAt.ToString("g")</td>
+            </tr>
+        }
+    </tbody>
+</table>

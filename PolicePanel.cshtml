@@ -1,0 +1,133 @@
+﻿@model AIEmergencyNavigation.Models.DashboardViewModel
+
+@{
+    ViewData["Title"] = "Police Dashboard";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container mt-5">
+
+    <!-- 🚨 Critical Alerts Box -->
+    @if (Model?.LatestAlerts != null && Model.LatestAlerts.Any())
+    {
+        <div class="alert alert-danger shadow-sm p-4 rounded-4">
+            <h5 class="alert-heading">
+                <i class="bi bi-exclamation-triangle-fill text-warning blink"></i>
+                🔔 Critical Emergency Alerts!
+            </h5>
+            <hr />
+            <ul class="list-group list-group-flush">
+                @foreach (var alert in Model.LatestAlerts.Take(3))
+                {
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>@alert.Title</strong> at <span class="text-danger">@alert.Location</span><br />
+                            <small class="text-muted">Reported at: @alert.ReportedAt.ToString("g")</small>
+                        </div>
+                        <a asp-action="ViewLocation" asp-route-id="@alert.Id" class="btn btn-sm btn-outline-dark">
+                            <i class="bi bi-geo-alt"></i> View Map
+                        </a>
+                    </li>
+                }
+            </ul>
+            <a href="/Police/SeeAlerts" class="btn btn-danger mt-3">
+                <i class="bi bi-bell-fill"></i> View All Alerts
+            </a>
+        </div>
+    }
+
+    <!-- Main Dashboard Cards -->
+    <div class="card shadow-lg border-0">
+        <div class="card-header bg-dark text-white text-center">
+            <h2><i class="bi bi-shield-lock-fill"></i> Police Dashboard</h2>
+        </div>
+        <div class="card-body">
+            <div class="row text-center">
+                <div class="col-md-4 mb-4">
+                    <div class="card text-white bg-primary h-100 shadow-sm">
+                        <div class="card-body">
+                            <h5 class="card-title">Emergency Reports</h5>
+                            <p class="card-text">View and verify emergency requests in your area.</p>
+                            <a href="/Police/ViewReports" class="btn btn-light">View Reports</a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4 mb-4">
+                    <div class="card text-white bg-success h-100 shadow-sm">
+                        <div class="card-body">
+                            <h5 class="card-title">Responded Cases</h5>
+                            <p class="card-text">Check the cases that have already been responded to.</p>
+                            <a href="/Police/ViewResponses" class="btn btn-light">View Responses</a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4 mb-4">
+                    <div class="card text-white bg-danger h-100 shadow-sm">
+                        <div class="card-body">
+                            <h5 class="card-title">Pending Alerts</h5>
+                            <p class="card-text">Stay alert for any pending emergency call.</p>
+                            <a href="/Police/SeeAlerts" class="btn btn-light">See Alerts</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+
+    <script>
+        const hasCriticalAlerts = '@(Model?.LatestAlerts != null && Model.LatestAlerts.Any() ? "yes" : "")';
+
+        if (hasCriticalAlerts === "yes") {
+            toastr.error("🚨 New Critical Alerts Available!", "Alert Notification");
+        }
+
+        toastr.options = {
+            "closeButton": true,
+            "progressBar": true,
+            "positionClass": "toast-top-right",
+            "timeOut": "5000"
+        };
+
+        // ✅ Voice Auto-Play
+        window.onload = function () {
+            const messageEn = "Police dashboard loaded. Critical alerts are active.";
+            const messageUr = "پولیس ڈیش بورڈ لوڈ ہو چکا ہے۔ الرٹس فعال ہیں۔";
+
+            const en = new SpeechSynthesisUtterance(messageEn);
+            en.lang = "en-US";
+
+            const ur = new SpeechSynthesisUtterance(messageUr);
+            ur.lang = "ur-PK";
+
+            en.onend = () => speechSynthesis.speak(ur);
+            speechSynthesis.speak(en);
+        }
+    </script>
+
+    <style>
+        .blink {
+            animation: blink 1s infinite;
+        }
+
+        keyframes blink {
+            0%
+
+        {
+            opacity: 1;
+        }
+
+        50% {
+            opacity: 0.4;
+        }
+
+        100% {
+            opacity: 1;
+        }
+
+        }
+    </style>
+}

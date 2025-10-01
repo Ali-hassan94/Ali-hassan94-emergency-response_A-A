@@ -1,0 +1,63 @@
+﻿@*
+    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
+*@
+@{
+}
+@model List<AIEmergencyNavigation.Models.EmergencyReports>
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Export Emergency Reports</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; font-size: 12px; }
+        h2 { text-align: center; color: #0d6efd; margin-top: 0; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #ccc;
+            padding: 6px 8px;
+            text-align: left;
+        }
+        th {
+            background-color: #0d6efd;
+            color: white;
+        }
+        tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+    </style>
+</head>
+<body>
+    <h2>🚨 Emergency Report Summary (PDF)</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Title</th>
+                <th>Type</th>
+                <th>Location</th>
+                <th>Status</th>
+                <th>Responder</th>
+                <th>Reported At</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var report in Model)
+            {
+                <tr>
+                    <td>@report.Title</td>
+                    <td>@report.EmergencyType</td>
+                    <td>@report.Location</td>
+                    <td>@report.Status</td>
+                    <td>@report.ResponderType</td>
+                    <td>@report.ReportedAt.ToString("g")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</body>
+</html>

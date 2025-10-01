@@ -1,0 +1,43 @@
+﻿@*
+    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
+*@
+@{
+}
+@model AIEmergencyNavigation.Models.TaskModel
+@{
+    ViewData["Title"] = "Task Details";
+}
+
+<div class="container mt-4">
+    <div class="card shadow">
+        <div class="card-header bg-info text-white">
+            <i class="bi bi-eye-fill"></i> Task Details
+        </div>
+        <div class="card-body">
+            <h5><i class="bi bi-file-earmark-text"></i> Task: @Model.Title</h5>
+            <p>
+                <strong>Status:</strong>
+                @if (Model.IsCompleted)
+                {
+                    <span class="badge bg-success">Completed</span>
+                }
+                else
+                {
+                    <span class="badge bg-warning text-dark">Pending</span>
+                }
+            </p>
+            <p><strong>Description:</strong> @Model.Description</p>
+            <p><strong>Due Date:</strong> @Model.DueDate?.ToString("dd MMMM yyyy")</p>
+            <p><strong>Created At:</strong> @Model.CreatedAt.ToString("dd MMMM yyyy HH:mm")</p>
+
+            <hr />
+
+            <h6><i class="bi bi-info-circle"></i> AI Route Example</h6>
+            <p><strong>Suggested Route:</strong> Sahiwal Bypass → Canal Road → Civil Hospital</p>
+
+            <a asp-action="Index" class="btn btn-secondary mt-3">
+                <i class="bi bi-arrow-left-circle"></i> Back to My Tasks
+            </a>
+        </div>
+    </div>
+</div>

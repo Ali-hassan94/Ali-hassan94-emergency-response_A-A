@@ -1,0 +1,71 @@
+﻿@{
+    ViewData["Title"] = "Privacy Policy";
+}
+
+@section Styles {
+    <style>
+        .privacy-wrapper {
+            background: linear-gradient(to right, #003973, #e5e5be);
+            padding: 50px 20px;
+            color: #fff;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        .privacy-header {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px #000;
+        }
+
+        .privacy-content {
+            font-size: 18px;
+            line-height: 1.7;
+            text-align: justify;
+        }
+
+        .privacy-icon {
+            font-size: 2rem;
+            margin-right: 10px;
+            color: #ffc107;
+        }
+
+        .highlight {
+            color: #ffd700;
+            font-weight: bold;
+        }
+    </style>
+}
+
+<div class="container mt-5">
+    <div class="privacy-wrapper animate__animated animate__fadeInUp">
+        <div class="text-center mb-4">
+            <i class="bi bi-shield-lock-fill privacy-icon"></i>
+            <span class="privacy-header">@ViewData["Title"]</span>
+        </div>
+
+        <div class="privacy-content">
+            <p>
+                Welcome to the <span class="highlight">AI Emergency Navigation System</span>. Your privacy is important to us. This page explains how we collect, use, and protect your data while using our system.
+            </p>
+
+            <ul>
+                <li><strong>🔐 Data Security:</strong> We protect your location and emergency details with the highest standards of encryption.</li>
+                <li><strong>📍 Location Usage:</strong> Your current location is only used for generating emergency routes and is not stored permanently.</li>
+                <li><strong>🧑‍⚖️ Role-Based Access:</strong> Only authorized roles (Admin, Police, Ambulance, Fire Brigade) can access sensitive data.</li>
+                <li><strong>🗑️ No Spam:</strong> We never share your data with third parties or use it for advertising.</li>
+            </ul>
+
+            <p class="mt-4">
+                If you have any concerns or queries, feel free to contact us at:
+                <span class="highlight"><i class="bi bi-telephone"></i> 0310-3029594</span>
+            </p>
+
+            <p class="text-end mt-4">
+                Last updated: <span class="highlight">@DateTime.Now.ToString("MMMM dd, yyyy")</span>
+            </p>
+        </div>
+    </div>
+</div>

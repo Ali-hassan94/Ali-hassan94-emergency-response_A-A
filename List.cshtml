@@ -1,0 +1,69 @@
+﻿@model List<AIEmergencyNavigation.Models.EmergencyReports>
+
+@{
+    ViewData["Title"] = "All Emergency Reports";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<style>
+    body {
+        background: url('/images/emergency-bg.jpg') no-repeat center center fixed;
+        background-size: cover;
+    }
+
+    .container-report-list {
+        margin-top: 50px;
+        background-color: rgba(255, 255, 255, 0.95);
+        padding: 30px;
+        border-radius: 15px;
+        box-shadow: 0 0 15px rgba(0,0,0,0.3);
+    }
+
+    .table th {
+        background-color: #dc3545;
+        color: white;
+    }
+
+    .heading {
+        text-align: center;
+        font-weight: bold;
+        font-size: 28px;
+        color: #dc3545;
+        margin-bottom: 25px;
+    }
+</style>
+
+<div class="container container-report-list">
+    <div class="heading">📋 Emergency Reports List</div>
+
+    @if (Model.Count == 0)
+    {
+        <div class="alert alert-info text-center">No emergency reports submitted yet.</div>
+    }
+    else
+    {
+        <table class="table table-bordered table-striped">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Title</th>
+                    <th>Description</th>
+                    <th>Location</th>
+                    <th>Reported At</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (int i = 0; i < Model.Count; i++)
+                {
+                    <tr>
+                        <td>@(i + 1)</td>
+                        <td>@Model[i].Title</td>
+                        <td>@Model[i].Description</td>
+                        <td>@Model[i].Location</td>
+                        <td>@Model[i].ReportedAt.ToString("g")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>

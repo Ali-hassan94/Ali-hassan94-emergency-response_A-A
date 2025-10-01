@@ -1,0 +1,51 @@
+﻿@*
+    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
+*@
+@{
+}
+@{
+    ViewData["Title"] = "Police - View Reports";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+@model List<AIEmergencyNavigation.Models.EmergencyReports>
+@{
+    ViewData["Title"] = "Pending Emergency Reports";
+}
+
+<div class="container mt-4">
+    <h2 class="text-primary mb-4">Pending Emergency Reports</h2>
+    <table class="table table-bordered table-hover shadow-sm">
+        <thead class="table-dark">
+            <tr>
+                <th>Title</th>
+                <th>Description</th>
+                <th>Location</th>
+                <th>Reported At</th>
+
+                <th>Update</th>
+                <th>Map</th>
+
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var report in Model)
+            {
+                <tr>
+                    <td>@report.Title</td>
+                    <td>@report.Description</td>
+                    <td>@report.Location</td>
+                    <td>@report.ReportedAt.ToString("g")</td>
+                    <td>
+                        <a asp-action="UpdateStatus" asp-route-id="@report.Id" class="btn btn-sm btn-warning">Update</a>
+                    </td>
+                    <td>
+                        <a asp-action="ViewLocation" asp-route-id="@report.Id" class="btn btn-sm btn-info">View Map</a>
+                    </td>
+
+                </tr>
+            }
+
+        </tbody>
+    </table>
+</div>

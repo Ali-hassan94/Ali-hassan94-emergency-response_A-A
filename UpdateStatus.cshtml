@@ -1,0 +1,19 @@
+﻿@model AIEmergencyNavigation.Models.EmergencyReports
+
+<h3>Update Emergency Status</h3>
+
+<form asp-action="UpdateStatus" method="post">
+    <input type="hidden" asp-for="Id" />
+
+    <div class="form-group">
+        <label>Select New Status</label>
+        <select name="status" class="form-control  mt-2">
+            <option>Accepted</option>
+            <option>In Progress</option>
+            <option>Resolved</option>
+            <option>Rejected</option>
+        </select>
+    </div>
+
+    <button type="submit" class="btn btn-primary mt-2">Update</button>
+</form>
